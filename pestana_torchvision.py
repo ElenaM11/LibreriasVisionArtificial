@@ -1,92 +1,85 @@
-import tkinter as tk
-from tkinter import ttk, filedialog
-from PIL import Image, ImageTk
+from tkinter import filedialog
+from PIL import Image
 import torchvision.transforms.v2 as v2
+from diseno_torchvision import DisenoTorchvision
 
-# Heredamos de ttk.Frame para que este archivo sea literalmente "la pestaña"
-class PestanaTorchvision(ttk.Frame):
+class PestanaTorchvision(DisenoTorchvision):
     def __init__(self, parent):
         super().__init__(parent)
+        self.conectar_eventos()
+
+    def conectar_eventos(self):
+        # Conectar el botón de Abrir
+        self.btn_abrir.comando = self.abrir_imagen
         
-        # Aquí guardaremos la imagen que el usuario abra
-        self.imagen_original_pil = None
-        
-        # 1. Crear el diseño de la pestaña
-        self.crear_interfaz()
+        # Conectar los 10 botones
+        for id_btn, btn in self.botones.items():
+            btn.comando = lambda num=id_btn: self.ejecutar_transformacion(num)
 
-    def crear_interfaz(self):
-        # --- Columna Izquierda ---
-        frame_izquierda = tk.Frame(self, bg="#f0f0f0", width=250)
-        frame_izquierda.pack(side="left", fill="y", padx=10, pady=10)
-        frame_izquierda.pack_propagate(False)
-
-        # Botón Abrir
-        btn_abrir = tk.Button(frame_izquierda, text="Abrir Imagen", font=("Arial", 12, "bold"), bg="lightblue", command=self.abrir_imagen)
-        btn_abrir.pack(pady=10, fill="x")
-
-        # Bucle para crear los 10 botones
-        for i in range(1, 11):
-            btn = tk.Button(
-                frame_izquierda, 
-                text=f"Botón E{i}", 
-                command=lambda num=i: self.ejecutar_transformacion(num)
-            )
-            btn.pack(pady=3, fill="x")
-
-        # --- Columna Derecha (Paneles) ---
-        frame_derecha = tk.Frame(self)
-        frame_derecha.pack(side="right", fill="both", expand=True, padx=10, pady=10)
-
-        self.lbl_pb1 = tk.Label(frame_derecha, text="PB1 (Imagen Original)", bg="gray", fg="white", relief="sunken")
-        self.lbl_pb1.pack(side="top", fill="both", expand=True, pady=(0, 10))
-
-        self.lbl_pb2 = tk.Label(frame_derecha, text="PB2 (Imagen Transformada)", bg="gray", fg="white", relief="sunken")
-        self.lbl_pb2.pack(side="bottom", fill="both", expand=True, pady=(10, 0))
-
-    # --- LÓGICA DE LOS BOTONES ---
-    
     def abrir_imagen(self):
-        ruta = filedialog.askopenfilename(
-            title="Seleccionar imagen",
-            filetypes=[("Archivos de Imagen", "*.png *.jpg *.jpeg *.bmp")]
-        )
+        ruta = filedialog.askopenfilename(title="Seleccionar imagen", filetypes=[("Imágenes", "*.png *.jpg *.jpeg *.bmp")])
         if ruta:
-            self.imagen_original_pil = Image.open(ruta)
-            self.mostrar_imagen(self.imagen_original_pil, self.lbl_pb1)
-            self.lbl_pb2.config(image="", text="PB2 (Imagen Transformada)")
+            imagen = Image.open(ruta)
+            self.set_imagen_original(imagen)
 
     def ejecutar_transformacion(self, numero):
-        if self.imagen_original_pil is None:
-            print("Primero debes abrir una imagen.")
+        if self.img_original is None:
             return
         
-        img = self.imagen_original_pil
+        img = self.img_original
         resultado = img
 
-        # Aplicamos la transformación de torchvision según el botón
         try:
-            if numero == 1: resultado = v2.Grayscale()(img)
-            elif numero == 2: resultado = v2.RandomHorizontalFlip(p=1.0)(img)
-            elif numero == 3: resultado = v2.RandomRotation(degrees=(45, 45))(img)
-            elif numero == 4: resultado = v2.GaussianBlur(kernel_size=(7, 7))(img)
-            elif numero == 5: resultado = v2.ColorJitter(brightness=0.5, contrast=0.5)(img)
-            elif numero == 6: resultado = v2.functional.invert(img)
-            elif numero == 7: resultado = v2.RandomPosterize(bits=2, p=1.0)(img)
-            elif numero == 8: resultado = v2.RandomAdjustSharpness(sharpness_factor=5, p=1.0)(img)
-            elif numero == 9:
-                ancho, alto = img.size
-                resultado = v2.CenterCrop(size=(alto // 2, ancho // 2))(img)
-            elif numero == 10: resultado = v2.RandomSolarize(threshold=128, p=1.0)(img)
+            # 1. Escala de grises
+            if numero == 1: 
+                resultado = v2.Grayscale()(img)
+                
+            # 2. Invertir colores
+            elif numero == 2: 
+                resultado = v2.functional.invert(img)
+                
+            # 3. Brillo
+            elif numero == 3: 
+                resultado = v2.ColorJitter(brightness=float(self.parametros[3].get()))(img)
+                
+            # 4. Contraste
+            elif numero == 4: 
+                resultado = v2.ColorJitter(contrast=float(self.parametros[4].get()))(img)
+                
+            # 5. Nitidez
+            elif numero == 5: 
+                resultado = v2.RandomAdjustSharpness(sharpness_factor=float(self.parametros[5].get()), p=1.0)(img)
+                
+            # 6. Solarizar
+            elif numero == 6: 
+                resultado = v2.RandomSolarize(threshold=float(self.parametros[6].get()), p=1.0)(img)
+                
+            # 7. Desenfoque (Asegurando que el kernel sea impar)
+            elif numero == 7: 
+                kernel = int(float(self.parametros[7].get()))
+                if kernel % 2 == 0: kernel += 1 
+                resultado = v2.GaussianBlur(kernel_size=(kernel, kernel))(img)
+                
+            # 8. Posterizar
+            elif numero == 8: 
+                resultado = v2.RandomPosterize(bits=int(float(self.parametros[8].get())), p=1.0)(img)
+                
+            # 9. Rotación
+            elif numero == 9: 
+                grados = float(self.parametros[9].get())
+                resultado = v2.RandomRotation(degrees=(grados, grados))(img)
+                
+            # 10. Recorte Central
+            elif numero == 10:
+                porcentaje = float(self.parametros[10].get()) / 100.0
+                ancho_original, alto_original = img.size
+                resultado = v2.CenterCrop(size=(int(alto_original * porcentaje), int(ancho_original * porcentaje)))(img)
+
+            # Enviar la imagen resultante al diseño
+            self.set_imagen_resultado(resultado)
             
-            # Mostrar en PB2
-            self.mostrar_imagen(resultado, self.lbl_pb2)
+            # Forzar actualización visual para evitar parpadeos
+            self.update()
             
         except Exception as e:
-            print(f"Error en la transformación {numero}: {e}")
-
-    def mostrar_imagen(self, imagen_pil, label):
-        img_copia = imagen_pil.copy()
-        img_copia.thumbnail((450, 280))
-        foto = ImageTk.PhotoImage(img_copia)
-        label.config(image=foto, text="")
-        label.image = foto # Mantener referencia para que no se borre
+            print(f"Error en transformación {numero}: {e}")
