@@ -1,6 +1,7 @@
 import tkinter as tk
 from tkinter import ttk
 
+from pestana_kornia import PestanaKornia             
 from pestana_torchvision import PestanaTorchvision
 from pestana_pytorch import PestanaPytorch
 
@@ -11,7 +12,7 @@ ventana.geometry("1100x700")
 notebook = ttk.Notebook(ventana)
 notebook.pack(fill="both", expand=True, padx=10, pady=10)
 
-frame_kornia = ttk.Frame(notebook)
+frame_kornia = PestanaKornia(notebook)                
 frame_pytorch = PestanaPytorch(notebook)
 frame_torchvision = PestanaTorchvision(notebook)
 
