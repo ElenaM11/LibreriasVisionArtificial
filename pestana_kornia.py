@@ -1,5 +1,6 @@
 import tkinter as tk
 from tkinter import ttk, filedialog
+import numpy as np
 import kornia
 from PIL import Image, ImageTk
 
@@ -59,11 +60,11 @@ class PestanaKornia(ttk.Frame):
             print("Primero debes abrir una imagen.")
             return
 
-        # PIL a Tensor de PyTorch
-        x = torch.from_numpy(np.asarray(self.imagen_original_pil)).float()
-        x = x.div(255).permute(2, 0, 1).unsqueeze(0)
-
         try:
+            # PIL -> Tensor de Kornia
+            x = kornia.utils.image_to_tensor(np.array(self.imagen_original_pil)).float()
+            x = x.unsqueeze(0) / 255.0
+
             if numero == 1:
                 resultado = kornia.filters.canny(kornia.color.rgb_to_grayscale(x))[0]
             elif numero == 2:
@@ -72,7 +73,7 @@ class PestanaKornia(ttk.Frame):
             elif numero == 3:
                 resultado = kornia.filters.motion_blur(x, 21, 45.0, 0.0)
             elif numero == 4:
-                resultado = kornia.geometry.transform.rotate(x, torch.tensor([45.0]))
+                resultado = kornia.augmentation.RandomRotation(degrees=(45.0, 45.0), p=1.0)(x)
             elif numero == 5:
                 resultado = kornia.enhance.equalize_clahe(x, clip_limit=4.0, grid_size=(8, 8))
             elif numero == 6:
@@ -84,7 +85,7 @@ class PestanaKornia(ttk.Frame):
             elif numero == 9:
                 resultado = kornia.augmentation.RandomPerspective(0.5, p=1.0)(x)
             else:
-                resultado = kornia.morphology.dilation(x, torch.ones(5, 5))
+                resultado = kornia.morphology.dilation(x, x.new_ones(5, 5))
 
             self.mostrar_imagen(self.a_pil(resultado), self.lbl_pb2)
 
@@ -93,11 +94,12 @@ class PestanaKornia(ttk.Frame):
 
     @staticmethod
     def a_pil(x):
-        datos = x.detach().cpu().squeeze(0).clamp(0, 1)
-        if datos.shape[0] == 1:                      
-            datos = datos.repeat(3, 1, 1)
-        datos = datos.permute(1, 2, 0).mul(255).byte().numpy()
-        return Image.fromarray(datos)
+        # Tensor de Kornia -> imagen PIL
+        x = x.detach().cpu().clamp(0, 1)
+        if x.dim() == 4:
+            x = x.squeeze(0)
+        arr = kornia.utils.tensor_to_image(x)   # numpy (H, W, 3) o (H, W)
+        return Image.fromarray((arr * 255).astype("uint8"))
 
     @staticmethod
     def mostrar_imagen(imagen, etiqueta):
