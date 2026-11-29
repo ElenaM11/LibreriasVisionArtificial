@@ -50,7 +50,7 @@ class PestanaPytorch(ttk.Frame):
             print("Primero debes abrir una imagen.")
             return
 
-        x = torch.from_numpy(np.asarray(self.imagen_original_pil)).float()
+        x = torch.from_numpy(np.asarray(self.imagen_original_pil).copy()).float()
         x = x.div(255).permute(2, 0, 1).unsqueeze(0)
 
         if numero == 1:
@@ -58,16 +58,16 @@ class PestanaPytorch(ttk.Frame):
             gy = self.conv(x, [[-1, -2, -1], [0, 0, 0], [1, 2, 1]])
             resultado = (gx.square() + gy.square()).sqrt()
         elif numero == 2:
-            resultado = self.conv(x, [[-1, -1, 0], [-1, 0, 1], [0, 1, 1]]) + 0.5
+            resultado = self.conv(x, [[-1, -1, 0], [-1, 0, 1], [0, 1, 1]]) + getattr(self, "param_relieve", 0.5)
         elif numero == 3:
-            resultado = self.vineta(x)
+            resultado = self.vineta(x, getattr(self, "param_vineta", 0.65))
         elif numero == 4:
-            reducido = F.avg_pool2d(x, kernel_size=16, stride=16)
+            reducido = F.avg_pool2d(x, kernel_size=getattr(self, "param_pixelado", 16), stride=getattr(self, "param_pixelado", 16))
             resultado = F.interpolate(reducido, size=x.shape[-2:], mode="nearest")
         elif numero == 5:
-            resultado = self.remolino(x)
+            resultado = self.remolino(x, getattr(self, "param_remolino", 5.0))
         elif numero == 6:
-            resultado = self.frecuencia(x)
+            resultado = self.frecuencia(x, getattr(self, "param_pasa_altas", 0.08))
         elif numero == 7:
             resultado = self.ecualizar(x)
         elif numero == 8:
@@ -78,7 +78,9 @@ class PestanaPytorch(ttk.Frame):
                 [0.349, 0.686, 0.168],
                 [0.272, 0.534, 0.131]
             ])
-            resultado = torch.einsum("ij,bjhw->bihw", matriz, x)
+            sepia = torch.einsum("ij,bjhw->bihw", matriz, x)
+            mezcla = getattr(self, "param_sepia", 1.0)
+            resultado = x * (1 - mezcla) + sepia * mezcla
         else:
             resultado = self.balance_blancos(x)
 
@@ -91,18 +93,18 @@ class PestanaPytorch(ttk.Frame):
         return F.conv2d(gris, kernel, padding=1).repeat(1, 3, 1, 1)
 
     @staticmethod
-    def vineta(x):
+    def vineta(x, intensidad=0.65):
         alto, ancho = x.shape[-2:]
         yy, xx = torch.meshgrid(
             torch.linspace(-1, 1, alto),
             torch.linspace(-1, 1, ancho),
             indexing="ij"
         )
-        mascara = (1 - 0.65 * (xx.square() + yy.square())).clamp(0.15, 1)
+        mascara = (1 - intensidad * (xx.square() + yy.square())).clamp(0.15, 1)
         return x * mascara
 
     @staticmethod
-    def remolino(x):
+    def remolino(x, intensidad=5.0):
         alto, ancho = x.shape[-2:]
         yy, xx = torch.meshgrid(
             torch.linspace(-1, 1, alto),
@@ -110,7 +112,7 @@ class PestanaPytorch(ttk.Frame):
             indexing="ij"
         )
         radio = (xx.square() + yy.square()).sqrt()
-        angulo = 5.0 * (1 - radio).clamp(min=0)
+        angulo = intensidad * (1 - radio).clamp(min=0)
         grid = torch.stack((
             xx * torch.cos(angulo) - yy * torch.sin(angulo),
             xx * torch.sin(angulo) + yy * torch.cos(angulo)
@@ -118,12 +120,12 @@ class PestanaPytorch(ttk.Frame):
         return F.grid_sample(x, grid, align_corners=True, padding_mode="border")
 
     @staticmethod
-    def frecuencia(x):
+    def frecuencia(x, radio_centro=0.08):
         espectro = torch.fft.fftshift(torch.fft.fft2(x))
         alto, ancho = x.shape[-2:]
         yy, xx = torch.meshgrid(torch.arange(alto), torch.arange(ancho), indexing="ij")
         radio = (yy - alto // 2).square() + (xx - ancho // 2).square()
-        espectro[:, :, radio < (min(alto, ancho) * 0.08) ** 2] = 0
+        espectro[:, :, radio < (min(alto, ancho) * radio_centro) ** 2] = 0
         return torch.fft.ifft2(torch.fft.ifftshift(espectro)).real.abs()
 
     @staticmethod
@@ -163,4 +165,8 @@ class PestanaPytorch(ttk.Frame):
         foto = ImageTk.PhotoImage(copia)
         etiqueta.config(image=foto, text="")
         etiqueta.image = foto
+
+
+
+
 
