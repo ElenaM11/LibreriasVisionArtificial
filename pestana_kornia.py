@@ -57,7 +57,7 @@ class PestanaKornia(DisenoKornia):
             H, W = x.shape[-2:]
 
             if n in (1, 2):
-                grid = kornia.utils.create_meshgrid(H, W, normAalized_coordinates=True,
+                grid = kornia.utils.create_meshgrid(H, W, normalized_coordinates=True,
                                                     device=x.device, dtype=x.dtype)
                 gx, gy = grid[..., 0], grid[..., 1]          # (1, H, W)
 
